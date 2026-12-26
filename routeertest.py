@@ -9,7 +9,7 @@ TARGET_IP = "192.0.2.1"
 TARGET_PORT = 443
 
 # UDPとTCPの同時負荷（240ポート上限を大きく超える設定）
-MAX_UDP_SOCKETS = 350     # 同じ宛先宛に350ポートを消費させる
+MAX_UDP_SOCKETS = 400     # 同じ宛先宛に400ポートを消費させる
 STEP_UDP = 50
 STEP_INTERVAL = 1.0
 
@@ -87,7 +87,7 @@ def main():
     mon_t.start()
 
     try:
-        # Phase 1: 同一宛先(192.0.2.1:443)へUDP 350ポートを一気に確保
+        # Phase 1: 同一宛先(192.0.2.1:443)へUDP 400ポートを一気に確保
         state["phase"] = "UDP_FLOOD"
         print("Phase 1: 単一宛先へのUDPポート枯渇テスト開始...")
         while len(udp_sockets) < MAX_UDP_SOCKETS:
@@ -100,13 +100,13 @@ def main():
                 state["udp"] = len(udp_sockets)
             time.sleep(STEP_INTERVAL)
 
-        # Phase 2: UDPを維持したまま、さらにTCP SYNバーストを30秒間重ねる
+        # Phase 2: UDPを維持したまま、さらにTCP SYNバーストを60秒間重ねる
         state["phase"] = "UDP+TCP"
-        print("\nPhase 2: UDP維持 + TCP接続バーストを30秒間重ねます...")
+        print("\nPhase 2: UDP維持 + TCP接続バーストを60秒間重ねます...")
         burst_t = threading.Thread(target=tcp_syn_burst, args=(stop_burst,), daemon=True)
         burst_t.start()
 
-        end_time = time.time() + 30
+        end_time = time.time() + 60
         while time.time() < end_time:
             for s in udp_sockets:
                 try:
@@ -120,12 +120,12 @@ def main():
 
         # Phase 3: 全解放して復帰を見る
         state["phase"] = "RECOVER"
-        print("\nPhase 3: 全ソケット解放。30秒間、自動復帰するか監視します...")
+        print("\nPhase 3: 全ソケット解放。60秒間、自動復帰するか監視します...")
         for s in udp_sockets:
             s.close()
         udp_sockets.clear()
         state["udp"] = 0
-        time.sleep(30)
+        time.sleep(60)
 
     except KeyboardInterrupt:
         print("\n中断しました。")
